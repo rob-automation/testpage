@@ -1,0 +1,1077 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Portfolio Analyzer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700&family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root {
+  --bg-primary: #0f1117;
+  --bg-secondary: #1a1d2e;
+  --bg-tertiary: #242842;
+  --bg-card: #1e2235;
+  --text-primary: #e8eaed;
+  --text-secondary: #9aa0b2;
+  --accent: #6c7bf7;
+  --accent-hover: #8b97ff;
+  --accent-dim: #3d4a8a;
+  --border: #2d3250;
+  --green: #2ecc71;
+  --red: #e74c3c;
+  --yellow: #f1c40f;
+  --success: #27ae60;
+  --danger: #c0392b;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family: 'Roboto', sans-serif;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  min-height: 100vh;
+  line-height: 1.5;
+}
+h1, h2, h3, h4, .section-title {
+  font-family: 'Montserrat', sans-serif;
+}
+.dashboard-header {
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border);
+  padding: 18px 32px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.dashboard-header h1 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  background: linear-gradient(135deg, var(--accent), #a78bfa);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.dashboard-header .subtitle {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  margin-left: auto;
+}
+.top-panel {
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border);
+  padding: 16px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.panel-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.btn {
+  font-family: 'Roboto', sans-serif;
+  font-size: 0.85rem;
+  font-weight: 500;
+  padding: 8px 18px;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.btn-primary {
+  background: var(--accent);
+  color: #fff;
+}
+.btn-primary:hover { background: var(--accent-hover); }
+.btn-secondary {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+}
+.btn-secondary:hover { background: var(--border); }
+.btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.btn-sm {
+  padding: 5px 12px;
+  font-size: 0.78rem;
+}
+input[type="date"] {
+  font-family: 'Roboto', sans-serif;
+  font-size: 0.85rem;
+  padding: 7px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  outline: none;
+}
+input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.7);
+}
+label.panel-label {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+.main-content {
+  padding: 24px 32px;
+  max-width: 1600px;
+  margin: 0 auto;
+}
+.section {
+  margin-bottom: 32px;
+}
+.section-title {
+  font-size: 1.15rem;
+  font-weight: 600;
+  margin-bottom: 14px;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.chart-container {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+  width: 100%;
+}
+.chart-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+.chart-controls .btn-sm.active {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+.table-wrapper {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+  width: 100%;
+}
+.table-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+.table-scroll {
+  overflow: auto;
+  max-height: 500px;
+  border-radius: 6px;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+thead th {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  font-weight: 600;
+  padding: 10px 14px;
+  text-align: right;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  border-bottom: 2px solid var(--border);
+}
+thead th:first-child {
+  text-align: left;
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  background: var(--bg-tertiary);
+}
+tbody td {
+  padding: 8px 14px;
+  text-align: right;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-primary);
+}
+tbody td:first-child {
+  text-align: left;
+  font-weight: 500;
+  position: sticky;
+  left: 0;
+  background: var(--bg-card);
+  z-index: 1;
+}
+tbody tr:hover td {
+  background: rgba(108, 123, 247, 0.07);
+}
+tbody tr:hover td:first-child {
+  background: rgba(108, 123, 247, 0.12);
+}
+.placeholder {
+  text-align: center;
+  padding: 60px 20px;
+  color: var(--text-secondary);
+  font-size: 1rem;
+}
+.placeholder .icon {
+  font-size: 2.5rem;
+  margin-bottom: 12px;
+  opacity: 0.5;
+}
+.file-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+.file-chip {
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 4px 14px;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.file-chip .remove-file {
+  cursor: pointer;
+  color: var(--red);
+  font-weight: 700;
+  font-size: 0.9rem;
+  line-height: 1;
+}
+#upload-input { display: none; }
+
+.toggle-group {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.toggle-group .btn-sm {
+  border: none;
+  border-radius: 0;
+  border-right: 1px solid var(--border);
+}
+.toggle-group .btn-sm:last-child { border-right: none; }
+</style>
+</head>
+<body>
+
+<div class="dashboard-header">
+  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="url(#hg)" stroke-width="2">
+    <defs><linearGradient id="hg" x1="0" y1="0" x2="24" y2="24"><stop offset="0%" stop-color="#6c7bf7"/><stop offset="100%" stop-color="#a78bfa"/></linearGradient></defs>
+    <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+  </svg>
+  <h1>Portfolio Analyzer</h1>
+  <span class="subtitle" id="status-text">No data loaded</span>
+</div>
+
+<div class="top-panel">
+  <div class="panel-row">
+    <button class="btn btn-primary" onclick="document.getElementById('upload-input').click()">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      Upload CSV Files
+    </button>
+    <input type="file" id="upload-input" accept=".csv" multiple onchange="handleFileUpload(event)">
+    <div class="file-list" id="file-list"></div>
+  </div>
+  <div class="panel-row">
+    <label class="panel-label">Start date:</label>
+    <input type="date" id="start-date" onchange="applyDateFilter()">
+    <label class="panel-label">End date:</label>
+    <input type="date" id="end-date" onchange="applyDateFilter()">
+    <button class="btn btn-secondary btn-sm" onclick="resetDateRange()">Full Range</button>
+  </div>
+  <div class="panel-row">
+    <button class="btn btn-secondary" id="download-btn" disabled onclick="downloadMergedCSV()">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      Download Merged Data
+    </button>
+  </div>
+</div>
+
+<div class="main-content" id="main-content">
+  <div class="placeholder" id="placeholder">
+    <div class="icon">
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.4"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+    </div>
+    <p>Upload one or more CSV files to begin analysis.</p>
+    <p style="font-size:0.82rem; margin-top:8px; color:#666;">Supported formats: Date + Price/NAV, Date + Returns, or OHLCV data.</p>
+  </div>
+
+  <div id="dashboard-sections" style="display:none;">
+    <div class="section">
+      <div class="section-title">Cumulative Returns</div>
+      <div class="chart-container">
+        <div class="chart-controls">
+          <span class="panel-label" style="margin-right:4px;">Returns:</span>
+          <div class="toggle-group" id="returns-toggle">
+            <button class="btn btn-secondary btn-sm active" onclick="setReturnsMode('simple')">Simple</button>
+            <button class="btn btn-secondary btn-sm" onclick="setReturnsMode('log')">Log</button>
+          </div>
+          <span style="width:16px;"></span>
+          <span class="panel-label" style="margin-right:4px;">Range:</span>
+          <button class="btn btn-secondary btn-sm range-btn" onclick="setChartRange('all','cumReturns')">All</button>
+          <button class="btn btn-secondary btn-sm range-btn" onclick="setChartRange('10y','cumReturns')">10Y</button>
+          <button class="btn btn-secondary btn-sm range-btn" onclick="setChartRange('5y','cumReturns')">5Y</button>
+          <button class="btn btn-secondary btn-sm range-btn" onclick="setChartRange('1y','cumReturns')">1Y</button>
+          <button class="btn btn-secondary btn-sm range-btn" onclick="setChartRange('ytd','cumReturns')">YTD</button>
+        </div>
+        <div id="chart-cumulative" style="width:100%;height:450px;"></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Drawdowns</div>
+      <div class="chart-container">
+        <div class="chart-controls">
+          <span class="panel-label" style="margin-right:4px;">Range:</span>
+          <button class="btn btn-secondary btn-sm range-btn" onclick="setChartRange('all','drawdowns')">All</button>
+          <button class="btn btn-secondary btn-sm range-btn" onclick="setChartRange('10y','drawdowns')">10Y</button>
+          <button class="btn btn-secondary btn-sm range-btn" onclick="setChartRange('5y','drawdowns')">5Y</button>
+          <button class="btn btn-secondary btn-sm range-btn" onclick="setChartRange('1y','drawdowns')">1Y</button>
+          <button class="btn btn-secondary btn-sm range-btn" onclick="setChartRange('ytd','drawdowns')">YTD</button>
+        </div>
+        <div id="chart-drawdowns" style="width:100%;height:400px;"></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Financial Statistics</div>
+      <div class="table-wrapper">
+        <div class="table-controls">
+          <button class="btn btn-secondary btn-sm" onclick="switchStatsAxes()">Switch Axes</button>
+          <button class="btn btn-secondary btn-sm" onclick="downloadTable('stats','csv')">Download CSV</button>
+          <button class="btn btn-secondary btn-sm" onclick="downloadTable('stats','xlsx')">Download XLS</button>
+        </div>
+        <div class="table-scroll" id="stats-table-container"></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Correlation Matrix (Daily Returns)</div>
+      <div class="table-wrapper">
+        <div class="table-controls">
+          <button class="btn btn-secondary btn-sm" onclick="downloadTable('corr','csv')">Download CSV</button>
+          <button class="btn btn-secondary btn-sm" onclick="downloadTable('corr','xlsx')">Download XLS</button>
+        </div>
+        <div class="table-scroll" id="corr-table-container"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// =========== STATE ===========
+let uploadedFiles = {};
+let mergedData = null;
+let tickerNames = [];
+let simpleReturns = {};
+let logReturns = {};
+let filteredDates = [];
+let fullDates = [];
+let returnsMode = 'simple';
+let statsTransposed = localStorage.getItem('statsTransposed') === 'true';
+
+const COLORS = [
+  '#6c7bf7','#f7956c','#4ecdc4','#ff6b9d','#c39bff',
+  '#45b7d1','#96ceb4','#feca57','#ff9ff3','#54a0ff',
+  '#5f27cd','#01a3a4','#f368e0','#ff9f43','#10ac84',
+  '#ee5a24','#0abde3','#8395a7','#c8d6e5','#ffd32a'
+];
+
+// =========== DATE PARSING ===========
+function parseDate(str) {
+  if (!str) return null;
+  str = String(str).trim();
+  // ISO datetime: 2020-01-15T00:00:00 or 2020-01-15 00:00:00
+  let m = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})[\sT]/);
+  if (m) return new Date(+m[1], +m[2]-1, +m[3]);
+  // yyyy-mm-dd
+  m = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (m) return new Date(+m[1], +m[2]-1, +m[3]);
+  // mm/dd/yyyy or mm/dd/yy
+  m = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+  if (m) {
+    let y = +m[3]; if (y < 100) y += y < 50 ? 2000 : 1900;
+    let m1 = +m[1], d1 = +m[2];
+    // Heuristic: if first number > 12, it's dd/mm/yy
+    if (m1 > 12) { let tmp = m1; m1 = d1; d1 = tmp; }
+    return new Date(y, m1-1, d1);
+  }
+  // dd-mm-yyyy
+  m = str.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+  if (m) {
+    let d1 = +m[1], m1 = +m[2];
+    if (d1 > 12) { return new Date(+m[3], m1-1, d1); }
+    else if (m1 > 12) { return new Date(+m[3], d1-1, m1); }
+    return new Date(+m[3], m1-1, d1);
+  }
+  // Fallback
+  let d = new Date(str);
+  return isNaN(d.getTime()) ? null : d;
+}
+
+function formatDate(d) {
+  let y = d.getFullYear(), m = String(d.getMonth()+1).padStart(2,'0'), day = String(d.getDate()).padStart(2,'0');
+  return `${y}-${m}-${day}`;
+}
+
+// =========== CSV PARSING ===========
+function labelFromFilename(fname) {
+  return fname.replace(/\.csv$/i,'').replace(/[_-]/g,' ').trim();
+}
+
+function parseCSVFile(filename, text) {
+  const result = Papa.parse(text, { header: true, skipEmptyLines: true, dynamicTyping: true });
+  const rows = result.data;
+  if (!rows.length) return null;
+
+  const headers = result.meta.fields;
+  const dateCol = headers[0];
+  const label = labelFromFilename(filename);
+
+  let valueCol;
+  const headerLower = headers.map(h => h.toLowerCase().trim());
+
+  if (headers.length > 2) {
+    // OHLCV: prefer Adj Close, then Close
+    const adjIdx = headerLower.findIndex(h => h === 'adj close' || h === 'adj_close' || h === 'adjusted close');
+    const closeIdx = headerLower.findIndex(h => h === 'close');
+    if (adjIdx >= 0) valueCol = headers[adjIdx];
+    else if (closeIdx >= 0) valueCol = headers[closeIdx];
+    else valueCol = headers[1];
+  } else {
+    valueCol = headers[1];
+  }
+
+  // Extract date-value pairs
+  let pairs = [];
+  for (const row of rows) {
+    const d = parseDate(row[dateCol]);
+    let v = row[valueCol];
+    if (typeof v === 'string') v = parseFloat(v.replace(/,/g, ''));
+    if (d && !isNaN(v) && v !== null) {
+      pairs.push({ date: d, value: v });
+    }
+  }
+  pairs.sort((a,b) => a.date - b.date);
+
+  // Detect if values are returns (consistently small absolute values < 2)
+  let isReturns = false;
+  if (headers.length === 2) {
+    const vals = pairs.map(p => Math.abs(p.value));
+    const maxVal = Math.max(...vals);
+    if (maxVal < 2) isReturns = true;
+  }
+
+  // If returns, convert to price series (start at 1)
+  if (isReturns) {
+    let price = 1;
+    let pricePairs = [];
+    for (const p of pairs) {
+      price *= (1 + p.value);
+      pricePairs.push({ date: p.date, value: price });
+    }
+    pairs = pricePairs;
+  }
+
+  return { label, pairs };
+}
+
+// =========== FILE UPLOAD ===========
+function handleFileUpload(event) {
+  const files = event.target.files;
+  if (!files.length) return;
+
+  let remaining = files.length;
+  for (const file of files) {
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const parsed = parseCSVFile(file.name, e.target.result);
+      if (parsed) {
+        uploadedFiles[parsed.label] = parsed;
+      }
+      remaining--;
+      if (remaining === 0) {
+        processData();
+        renderFileList();
+      }
+    };
+    reader.readAsText(file);
+  }
+  event.target.value = '';
+}
+
+function removeFile(label) {
+  delete uploadedFiles[label];
+  if (Object.keys(uploadedFiles).length === 0) {
+    mergedData = null;
+    tickerNames = [];
+    document.getElementById('dashboard-sections').style.display = 'none';
+    document.getElementById('placeholder').style.display = 'block';
+    document.getElementById('download-btn').disabled = true;
+    document.getElementById('status-text').textContent = 'No data loaded';
+  } else {
+    processData();
+  }
+  renderFileList();
+}
+
+function renderFileList() {
+  const container = document.getElementById('file-list');
+  container.innerHTML = '';
+  for (const label of Object.keys(uploadedFiles)) {
+    const chip = document.createElement('span');
+    chip.className = 'file-chip';
+    chip.innerHTML = `${label} <span class="remove-file" onclick="removeFile('${label.replace(/'/g,"\\'")}')">&times;</span>`;
+    container.appendChild(chip);
+  }
+}
+
+// =========== DATA PROCESSING ===========
+function processData() {
+  tickerNames = Object.keys(uploadedFiles);
+  if (tickerNames.length === 0) return;
+
+  // Find common dates
+  const dateSets = tickerNames.map(name => {
+    const dateStrs = new Set(uploadedFiles[name].pairs.map(p => formatDate(p.date)));
+    return dateStrs;
+  });
+
+  let commonDates = new Set(dateSets[0]);
+  for (let i = 1; i < dateSets.length; i++) {
+    commonDates = new Set([...commonDates].filter(d => dateSets[i].has(d)));
+  }
+
+  const sortedDates = [...commonDates].sort();
+  fullDates = sortedDates;
+
+  // Build merged data
+  mergedData = {};
+  for (const name of tickerNames) {
+    const lookup = {};
+    for (const p of uploadedFiles[name].pairs) {
+      lookup[formatDate(p.date)] = p.value;
+    }
+    mergedData[name] = sortedDates.map(d => lookup[d]);
+  }
+  mergedData._dates = sortedDates;
+
+  // Calculate returns
+  simpleReturns = {};
+  logReturns = {};
+  for (const name of tickerNames) {
+    const prices = mergedData[name];
+    const sr = [0], lr = [0];
+    for (let i = 1; i < prices.length; i++) {
+      sr.push(prices[i] / prices[i-1] - 1);
+      lr.push(Math.log(prices[i] / prices[i-1]));
+    }
+    simpleReturns[name] = sr;
+    logReturns[name] = lr;
+  }
+
+  // Apply date filter
+  document.getElementById('start-date').value = sortedDates[0];
+  document.getElementById('end-date').value = sortedDates[sortedDates.length - 1];
+  filteredDates = sortedDates;
+
+  document.getElementById('download-btn').disabled = false;
+  document.getElementById('placeholder').style.display = 'none';
+  document.getElementById('dashboard-sections').style.display = 'block';
+  document.getElementById('status-text').textContent = `${tickerNames.length} ticker(s) · ${sortedDates.length} common dates · ${sortedDates[0]} to ${sortedDates[sortedDates.length-1]}`;
+
+  renderAll();
+}
+
+function applyDateFilter() {
+  if (!mergedData) return;
+  const start = document.getElementById('start-date').value;
+  const end = document.getElementById('end-date').value;
+  filteredDates = fullDates.filter(d => d >= start && d <= end);
+  renderAll();
+}
+
+function resetDateRange() {
+  if (!mergedData) return;
+  document.getElementById('start-date').value = fullDates[0];
+  document.getElementById('end-date').value = fullDates[fullDates.length-1];
+  filteredDates = [...fullDates];
+  renderAll();
+}
+
+function getFilteredIndices() {
+  const dateSet = new Set(filteredDates);
+  const indices = [];
+  for (let i = 0; i < fullDates.length; i++) {
+    if (dateSet.has(fullDates[i])) indices.push(i);
+  }
+  return indices;
+}
+
+// =========== RENDERING ===========
+function renderAll() {
+  renderCumulativeReturnsChart();
+  renderDrawdownsChart();
+  renderStatsTable();
+  renderCorrelationTable();
+}
+
+// ---- Cumulative Returns Chart ----
+function renderCumulativeReturnsChart() {
+  const indices = getFilteredIndices();
+  if (indices.length === 0) return;
+
+  const traces = [];
+  for (let t = 0; t < tickerNames.length; t++) {
+    const name = tickerNames[t];
+    const returns = returnsMode === 'log' ? logReturns[name] : simpleReturns[name];
+    const dates = indices.map(i => fullDates[i]);
+
+    let cumulative;
+    if (returnsMode === 'log') {
+      let cumSum = 0;
+      cumulative = indices.map(i => {
+        if (i === indices[0]) { cumSum = 0; return 0; }
+        // sum log returns from first filtered index
+        return undefined;
+      });
+      // Recalculate properly
+      const firstIdx = indices[0];
+      cumulative = [];
+      let cs = 0;
+      for (const i of indices) {
+        if (i === firstIdx) { cs = 0; }
+        else {
+          // Sum log returns from firstIdx+1 to i
+        }
+        cumulative.push(cs);
+      }
+      // Better approach: running sum
+      cumulative = [];
+      cs = 0;
+      let prev = firstIdx;
+      for (let k = 0; k < indices.length; k++) {
+        const i = indices[k];
+        if (k === 0) { cs = 0; }
+        else { cs += logReturns[name][i]; }
+        cumulative.push(cs * 100);
+      }
+    } else {
+      // Simple cumulative: price[i]/price[first] - 1
+      const basePrice = mergedData[name][indices[0]];
+      cumulative = indices.map(i => (mergedData[name][i] / basePrice - 1) * 100);
+    }
+
+    traces.push({
+      x: dates,
+      y: cumulative,
+      type: 'scatter',
+      mode: 'lines',
+      name: name,
+      line: { color: COLORS[t % COLORS.length], width: 2 },
+      hovertemplate: `%{x}<br>${name}: %{y:.2f}%<extra></extra>`
+    });
+  }
+
+  const layout = {
+    paper_bgcolor: 'rgba(0,0,0,0)',
+    plot_bgcolor: 'rgba(0,0,0,0)',
+    font: { family: 'Roboto', color: '#9aa0b2', size: 12 },
+    margin: { t: 10, r: 30, b: 40, l: 60 },
+    xaxis: {
+      gridcolor: 'rgba(45,50,80,0.5)',
+      linecolor: 'var(--border)',
+      tickformat: '%Y-%m-%d'
+    },
+    yaxis: {
+      gridcolor: 'rgba(45,50,80,0.5)',
+      linecolor: 'var(--border)',
+      title: { text: returnsMode === 'log' ? 'Cumulative Log Return (%)' : 'Cumulative Return (%)', font: { size: 12 } },
+      ticksuffix: '%'
+    },
+    legend: { orientation: 'h', y: -0.15, font: { size: 11 } },
+    hovermode: 'x unified',
+    dragmode: 'zoom'
+  };
+
+  Plotly.newPlot('chart-cumulative', traces, layout, { responsive: true, displayModeBar: true, modeBarButtonsToRemove: ['lasso2d','select2d'] });
+}
+
+// ---- Drawdowns Chart ----
+function renderDrawdownsChart() {
+  const indices = getFilteredIndices();
+  if (indices.length === 0) return;
+
+  const traces = [];
+  for (let t = 0; t < tickerNames.length; t++) {
+    const name = tickerNames[t];
+    const dates = indices.map(i => fullDates[i]);
+
+    // Calculate drawdown from filtered data
+    let peak = mergedData[name][indices[0]];
+    const dd = [];
+    for (const i of indices) {
+      const price = mergedData[name][i];
+      if (price > peak) peak = price;
+      dd.push(((price - peak) / peak) * 100);
+    }
+
+    traces.push({
+      x: dates,
+      y: dd,
+      type: 'scatter',
+      mode: 'lines',
+      name: name,
+      fill: 'tozeroy',
+      line: { color: COLORS[t % COLORS.length], width: 1.5 },
+      fillcolor: COLORS[t % COLORS.length] + '18',
+      hovertemplate: `%{x}<br>${name}: %{y:.2f}%<extra></extra>`
+    });
+  }
+
+  const layout = {
+    paper_bgcolor: 'rgba(0,0,0,0)',
+    plot_bgcolor: 'rgba(0,0,0,0)',
+    font: { family: 'Roboto', color: '#9aa0b2', size: 12 },
+    margin: { t: 10, r: 30, b: 40, l: 60 },
+    xaxis: {
+      gridcolor: 'rgba(45,50,80,0.5)',
+      tickformat: '%Y-%m-%d'
+    },
+    yaxis: {
+      gridcolor: 'rgba(45,50,80,0.5)',
+      title: { text: 'Drawdown (%)', font: { size: 12 } },
+      ticksuffix: '%'
+    },
+    legend: { orientation: 'h', y: -0.15, font: { size: 11 } },
+    hovermode: 'x unified',
+    dragmode: 'zoom'
+  };
+
+  Plotly.newPlot('chart-drawdowns', traces, layout, { responsive: true, displayModeBar: true, modeBarButtonsToRemove: ['lasso2d','select2d'] });
+}
+
+// =========== FINANCIAL STATS ===========
+function calcStats(name) {
+  const indices = getFilteredIndices();
+  if (indices.length < 2) return {};
+
+  const prices = indices.map(i => mergedData[name][i]);
+  const dailyReturns = [];
+  for (let i = 1; i < prices.length; i++) {
+    dailyReturns.push(prices[i] / prices[i-1] - 1);
+  }
+
+  const n = dailyReturns.length;
+  // Estimate trading days per year
+  const dateRange = (new Date(filteredDates[filteredDates.length-1]) - new Date(filteredDates[0])) / (1000*60*60*24);
+  const daysPerYear = n / (dateRange / 365.25);
+  const annFactor = Math.max(daysPerYear, 1);
+
+  // CAGR
+  const totalReturn = prices[prices.length-1] / prices[0];
+  const years = dateRange / 365.25;
+  const cagr = years > 0 ? Math.pow(totalReturn, 1/years) - 1 : 0;
+
+  // Volatility
+  const meanRet = dailyReturns.reduce((a,b)=>a+b, 0) / n;
+  const variance = dailyReturns.reduce((a,b)=>a + (b-meanRet)**2, 0) / (n-1);
+  const dailyVol = Math.sqrt(variance);
+  const annVol = dailyVol * Math.sqrt(annFactor);
+
+  // Max Drawdown
+  let peak = prices[0], maxDD = 0;
+  for (const p of prices) {
+    if (p > peak) peak = p;
+    const dd = (peak - p) / peak;
+    if (dd > maxDD) maxDD = dd;
+  }
+
+  // Sharpe (rf=0)
+  const sharpe = annVol > 0 ? cagr / annVol : 0;
+
+  // Sortino (rf=0)
+  const downReturns = dailyReturns.filter(r => r < 0);
+  const downVar = downReturns.length > 0 ? downReturns.reduce((a,b)=>a+b*b, 0) / downReturns.length : 0;
+  const downDev = Math.sqrt(downVar) * Math.sqrt(annFactor);
+  const sortino = downDev > 0 ? cagr / downDev : 0;
+
+  // Ulcer Index & UPI
+  let sumSqDD = 0;
+  peak = prices[0];
+  for (const p of prices) {
+    if (p > peak) peak = p;
+    const dd = ((p - peak) / peak) * 100;
+    sumSqDD += dd * dd;
+  }
+  const ulcerIndex = Math.sqrt(sumSqDD / prices.length);
+  const upi = ulcerIndex > 0 ? (cagr * 100) / ulcerIndex : 0;
+
+  // Calmar
+  const calmar = maxDD > 0 ? cagr / maxDD : 0;
+
+  // Profit Factor
+  const gains = dailyReturns.filter(r => r > 0).reduce((a,b)=>a+b, 0);
+  const losses = Math.abs(dailyReturns.filter(r => r < 0).reduce((a,b)=>a+b, 0));
+  const profitFactor = losses > 0 ? gains / losses : Infinity;
+
+  return {
+    'CAGR': (cagr * 100).toFixed(2) + '%',
+    'Max Drawdown': (-maxDD * 100).toFixed(2) + '%',
+    'Sharpe Ratio': sharpe.toFixed(3),
+    'Sortino Ratio': sortino.toFixed(3),
+    'UPI': upi.toFixed(3),
+    'Volatility': (annVol * 100).toFixed(2) + '%',
+    'Profit Factor': profitFactor === Infinity ? '∞' : profitFactor.toFixed(3),
+    'Calmar Ratio': calmar.toFixed(3)
+  };
+}
+
+function renderStatsTable() {
+  const container = document.getElementById('stats-table-container');
+  const allStats = {};
+  const statNames = ['CAGR','Max Drawdown','Sharpe Ratio','Sortino Ratio','UPI','Volatility','Profit Factor','Calmar Ratio'];
+
+  for (const name of tickerNames) {
+    allStats[name] = calcStats(name);
+  }
+
+  let html = '<table>';
+  if (!statsTransposed) {
+    // Default: stats as rows, tickers as columns
+    html += '<thead><tr><th>Metric</th>';
+    for (const name of tickerNames) html += `<th>${name}</th>`;
+    html += '</tr></thead><tbody>';
+    for (const stat of statNames) {
+      html += `<tr><td>${stat}</td>`;
+      for (const name of tickerNames) {
+        html += `<td>${allStats[name][stat] || '-'}</td>`;
+      }
+      html += '</tr>';
+    }
+  } else {
+    // Transposed: tickers as rows, stats as columns
+    html += '<thead><tr><th>Ticker</th>';
+    for (const stat of statNames) html += `<th>${stat}</th>`;
+    html += '</tr></thead><tbody>';
+    for (const name of tickerNames) {
+      html += `<tr><td>${name}</td>`;
+      for (const stat of statNames) {
+        html += `<td>${allStats[name][stat] || '-'}</td>`;
+      }
+      html += '</tr>';
+    }
+  }
+  html += '</tbody></table>';
+  container.innerHTML = html;
+}
+
+function switchStatsAxes() {
+  statsTransposed = !statsTransposed;
+  localStorage.setItem('statsTransposed', statsTransposed);
+  renderStatsTable();
+}
+
+// =========== CORRELATION MATRIX ===========
+function renderCorrelationTable() {
+  const indices = getFilteredIndices();
+  const container = document.getElementById('corr-table-container');
+  if (indices.length < 3) {
+    container.innerHTML = '<p style="padding:16px;color:var(--text-secondary);">Not enough data for correlation.</p>';
+    return;
+  }
+
+  // Daily returns for filtered range
+  const returns = {};
+  for (const name of tickerNames) {
+    const r = [];
+    for (let k = 1; k < indices.length; k++) {
+      const i = indices[k], j = indices[k-1];
+      r.push(mergedData[name][i] / mergedData[name][j] - 1);
+    }
+    returns[name] = r;
+  }
+
+  // Pearson correlation
+  function corr(a, b) {
+    const n = a.length;
+    let sumA=0, sumB=0, sumAB=0, sumA2=0, sumB2=0;
+    for (let i = 0; i < n; i++) {
+      sumA += a[i]; sumB += b[i];
+      sumAB += a[i]*b[i];
+      sumA2 += a[i]*a[i]; sumB2 += b[i]*b[i];
+    }
+    const num = n*sumAB - sumA*sumB;
+    const den = Math.sqrt((n*sumA2 - sumA*sumA)*(n*sumB2 - sumB*sumB));
+    return den === 0 ? 0 : num/den;
+  }
+
+  function corrColor(val) {
+    if (Math.abs(val - 1.0) < 0.0001) return 'transparent';
+    if (val > 0.8) return 'rgba(231, 76, 60, 0.35)';
+    if (val > 0.6) return 'rgba(241, 196, 15, 0.35)';
+    return 'rgba(46, 204, 113, 0.35)';
+  }
+
+  let html = '<table><thead><tr><th></th>';
+  for (const name of tickerNames) html += `<th>${name}</th>`;
+  html += '</tr></thead><tbody>';
+
+  for (const row of tickerNames) {
+    html += `<tr><td>${row}</td>`;
+    for (const col of tickerNames) {
+      const c = corr(returns[row], returns[col]);
+      const bg = corrColor(c);
+      html += `<td style="background:${bg}">${c.toFixed(4)}</td>`;
+    }
+    html += '</tr>';
+  }
+  html += '</tbody></table>';
+  container.innerHTML = html;
+}
+
+// =========== CHART RANGE BUTTONS ===========
+function setChartRange(range, chartType) {
+  if (!mergedData) return;
+  const endDate = fullDates[fullDates.length - 1];
+  const end = new Date(endDate);
+  let start;
+
+  switch (range) {
+    case 'all':
+      start = new Date(fullDates[0]);
+      break;
+    case '10y':
+      start = new Date(end); start.setFullYear(start.getFullYear() - 10);
+      break;
+    case '5y':
+      start = new Date(end); start.setFullYear(start.getFullYear() - 5);
+      break;
+    case '1y':
+      start = new Date(end); start.setFullYear(start.getFullYear() - 1);
+      break;
+    case 'ytd':
+      start = new Date(end.getFullYear(), 0, 1);
+      break;
+  }
+
+  const startStr = formatDate(start);
+  const endStr = formatDate(end);
+
+  if (chartType === 'cumReturns') {
+    Plotly.relayout('chart-cumulative', { 'xaxis.range': [startStr, endStr] });
+  } else {
+    Plotly.relayout('chart-drawdowns', { 'xaxis.range': [startStr, endStr] });
+  }
+}
+
+// =========== RETURNS MODE TOGGLE ===========
+function setReturnsMode(mode) {
+  returnsMode = mode;
+  const btns = document.querySelectorAll('#returns-toggle .btn-sm');
+  btns.forEach(b => b.classList.remove('active'));
+  if (mode === 'simple') btns[0].classList.add('active');
+  else btns[1].classList.add('active');
+  renderCumulativeReturnsChart();
+}
+
+// =========== DOWNLOAD ===========
+function downloadMergedCSV() {
+  if (!mergedData) return;
+  let csv = 'Date,' + tickerNames.join(',') + '\n';
+  for (let i = 0; i < mergedData._dates.length; i++) {
+    csv += mergedData._dates[i];
+    for (const name of tickerNames) {
+      csv += ',' + mergedData[name][i];
+    }
+    csv += '\n';
+  }
+  downloadBlob(csv, 'merged.csv', 'text/csv');
+}
+
+function downloadBlob(content, filename, type) {
+  const blob = new Blob([content], { type });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function downloadTable(tableType, format) {
+  let headers, rows;
+
+  if (tableType === 'stats') {
+    const statNames = ['CAGR','Max Drawdown','Sharpe Ratio','Sortino Ratio','UPI','Volatility','Profit Factor','Calmar Ratio'];
+    const allStats = {};
+    for (const name of tickerNames) allStats[name] = calcStats(name);
+
+    if (!statsTransposed) {
+      headers = ['Metric', ...tickerNames];
+      rows = statNames.map(s => [s, ...tickerNames.map(n => allStats[n][s] || '-')]);
+    } else {
+      headers = ['Ticker', ...statNames];
+      rows = tickerNames.map(n => [n, ...statNames.map(s => allStats[n][s] || '-')]);
+    }
+  } else {
+    // Correlation
+    const indices = getFilteredIndices();
+    const returns = {};
+    for (const name of tickerNames) {
+      const r = [];
+      for (let k = 1; k < indices.length; k++) {
+        const i = indices[k], j = indices[k-1];
+        r.push(mergedData[name][i] / mergedData[name][j] - 1);
+      }
+      returns[name] = r;
+    }
+    function corr(a, b) {
+      const n = a.length;
+      let sumA=0, sumB=0, sumAB=0, sumA2=0, sumB2=0;
+      for (let i = 0; i < n; i++) {
+        sumA+=a[i]; sumB+=b[i]; sumAB+=a[i]*b[i]; sumA2+=a[i]*a[i]; sumB2+=b[i]*b[i];
+      }
+      const num=n*sumAB-sumA*sumB;
+      const den=Math.sqrt((n*sumA2-sumA*sumA)*(n*sumB2-sumB*sumB));
+      return den===0?0:num/den;
+    }
+    headers = ['', ...tickerNames];
+    rows = tickerNames.map(r => [r, ...tickerNames.map(c => corr(returns[r], returns[c]).toFixed(4))]);
+  }
+
+  if (format === 'csv') {
+    let csv = headers.join(',') + '\n';
+    for (const row of rows) csv += row.join(',') + '\n';
+    downloadBlob(csv, `${tableType}_data.csv`, 'text/csv');
+  } else {
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+    XLSX.utils.book_append_sheet(wb, ws, tableType === 'stats' ? 'Statistics' : 'Correlation');
+    XLSX.writeFile(wb, `${tableType}_data.xlsx`);
+  }
+}
+</script>
+</body>
+</html>
